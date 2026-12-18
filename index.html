@@ -24,12 +24,20 @@
               var l = (langs[i] || '').toLowerCase();
               if (!l) continue;
               if (l.indexOf('zh') === 0) {
-                return (l.indexOf('tw') !== -1 || l.indexOf('hant') !== -1) ? 'zh-TW' : 'zh-CN';
+                // An explicit script decides; otherwise Taiwan, Hong Kong and
+                // Macau use Traditional
+                if (/-hans(-|$)/.test(l)) return 'zh-CN';
+                return /-(hant|tw|hk|mo)(-|$)/.test(l) ? 'zh-TW' : 'zh-CN';
               }
               var base = l.split('-')[0];
+              // An exact match wins over a same-language one, so pt-PT is not
+              // sent to pt-BR just because pt-BR comes first in the list.
+              for (var j = 0; j < AVAILABLE.length; j++) {
+                if (AVAILABLE[j].toLowerCase() === l) return AVAILABLE[j];
+              }
               for (var j = 0; j < AVAILABLE.length; j++) {
                 var s = AVAILABLE[j].toLowerCase();
-                if (s === l || s === base || s.split('-')[0] === base) return AVAILABLE[j];
+                if (s === base || s.split('-')[0] === base) return AVAILABLE[j];
               }
             }
             return 'en';
