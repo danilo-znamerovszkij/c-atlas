@@ -264,6 +264,18 @@ export default {
     if (url.host === `${SITE_HOST.replace(/^www\./, '')}`) {
       return Response.redirect(`${SITE_ORIGIN}${url.pathname}${url.search}`, 301)
     }
+    // One line per Worker request, for spotting scrapers in Workers Logs: the TLS
+    // hashes (JA3-like, not in workers-types yet) stay the same when a bot changes its UA.
+    const cf = (request.cf ?? {}) as Record<string, unknown>
+    const h = request.headers
+    console.log(JSON.stringify({
+      fp: 1, path: url.pathname, ip: h.get('CF-Connecting-IP'), ua: h.get('User-Agent'),
+      asn: cf.asn, org: cf.asOrganization, country: cf.country, colo: cf.colo,
+      http: cf.httpProtocol, tls: cf.tlsVersion, cipher: cf.tlsCipher,
+      ciphers: cf.tlsClientCiphersSha1, exts: cf.tlsClientExtensionsSha1, hello: cf.tlsClientHelloLength,
+      lang: h.get('Accept-Language'), accept: h.get('Accept'), fetch: h.get('Sec-Fetch-Mode'),
+      chua: h.has('Sec-CH-UA'), ref: h.get('Referer'), cookie: h.has('Cookie')
+    }))
     if (url.pathname === '/api/submit') return handleSubmit(request, env)
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404)
     return renderPage(request, env, url)
