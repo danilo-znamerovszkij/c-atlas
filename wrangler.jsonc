@@ -17,5 +17,9 @@
     { "pattern": "www.consciousnessatlas.com", "custom_domain": true },
     { "pattern": "consciousnessatlas.com", "custom_domain": true }
   ],
+  // POST /api/submit: 3 per minute per IP (Workers rate limiting binding).
+  "ratelimits": [
+    { "name": "SUBMIT_LIMIT", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }

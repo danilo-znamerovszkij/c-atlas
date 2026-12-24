@@ -18,6 +18,7 @@ interface Env {
   ASSETS: Fetcher
   TG_BOT_TOKEN?: string
   TG_CHAT_ID?: string
+  SUBMIT_LIMIT?: RateLimit
 }
 
 interface SeoDictionary {
@@ -213,14 +214,25 @@ const json = (body: unknown, status = 200) =>
 
 async function handleSubmit(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-  let body: { name?: string; email?: string; message?: string }
+  // Only the site's own form: browsers always send Origin on a POST fetch.
+  if (request.headers.get('Origin') !== new URL(request.url).origin) return json({ error: 'Forbidden' }, 403)
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+  if (env.SUBMIT_LIMIT && !(await env.SUBMIT_LIMIT.limit({ key: ip })).success) {
+    return json({ error: 'Too many requests' }, 429)
+  }
+  let body: { name?: unknown; email?: unknown; message?: unknown; website?: unknown }
   try {
     body = await request.json()
   } catch {
     return json({ error: 'Invalid JSON' }, 400)
   }
-  const { name, email, message } = body
-  if (!message || !message.trim()) return json({ error: 'Message is required' }, 400)
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+  const name = str(body.name, 100)
+  const email = str(body.email, 200)
+  const message = str(body.message, 4000)
+  if (!message) return json({ error: 'Message is required' }, 400)
+  // Honeypot: hidden field people never fill. Pretend success so bots move on.
+  if (str(body.website, 200)) return json({ success: true, message: 'Form submitted successfully' })
 
   if (!env.TG_BOT_TOKEN || !env.TG_CHAT_ID) {
     // Local dev without secrets: log instead of sending.
@@ -237,7 +249,7 @@ async function handleSubmit(request: Request, env: Env): Promise<Response> {
   const telegram = await fetch(`https://api.telegram.org/bot${env.TG_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: env.TG_CHAT_ID, text, parse_mode: 'Markdown' })
+    body: JSON.stringify({ chat_id: env.TG_CHAT_ID, text })
   })
   if (!telegram.ok) {
     console.error('Telegram API error:', await telegram.text())

@@ -32,6 +32,7 @@ export class FormPopup {
             </button>
           </div>
           <form class="form-content" id="feedback-form">
+            <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px" />
             <div class="form-group">
               <label for="feedback-name">${t('form.nameLabel')}</label>
               <input
@@ -117,7 +118,8 @@ export class FormPopup {
     const data = {
       name: formData.get('name') as string || '',
       email: formData.get('email') as string || '',
-      message: formData.get('message') as string
+      message: formData.get('message') as string,
+      website: formData.get('website') as string || ''
     }
 
     if (!data.message.trim()) {
