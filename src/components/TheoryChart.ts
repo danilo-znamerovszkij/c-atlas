@@ -5,6 +5,7 @@ import { getChartOptions, getChartLevels, getAllTheoryNames, setMobileLabelVisib
 import { getTheoryFullName } from '@/data/theoryNames'
 import { Router, loadTheoryByName } from '@/utils/routing'
 import { generateSlug } from '@/utils/slugUtils'
+import { getAdjacentTheories } from '@/utils/theoryNavigation'
 import globalState from '@/utils/globalState'
 import analytics from '@/utils/analytics'
 import { t } from '@/utils/i18n'
@@ -15,8 +16,8 @@ export class TheoryChart {
   private levelBar: ChartLevelBar
   private onPathChange: ((path: string[]) => void) | null = null
   private router: Router
-  private currentTheoryIndex: number = 0
   private allTheoryNames: string[] = []
+  private activeFilter: Set<string> | null = null
   private currentPath: string[] = []
   // openPath() steps through several levels; report only where it ends up.
   private batching = false
@@ -27,7 +28,15 @@ export class TheoryChart {
     this.itemDetailsPanel = new ItemDetailsPanel('item-details')
     this.itemDetailsPanel.setNavigator({
       openTheory: (category, slug) => this.router.navigateToTheory(category, slug),
-      openPath: path => this.openPath(path)
+      openPath: path => this.openPath(path),
+      navigateTheory: delta => this.navigateBy(delta),
+      getAdjacentTheories: () => {
+        const adj = getAdjacentTheories(this.allTheoryNames, this.router.getCurrentTheorySlug(), this.activeFilter)
+        return {
+          prevLabel: adj.prev ? (getTheoryFullName(adj.prev) || adj.prev) : null,
+          nextLabel: adj.next ? (getTheoryFullName(adj.next) || adj.next) : null
+        }
+      }
     })
     this.levelBar = new ChartLevelBar('chart-level-bar', {
       onSelect: (name) => this.selectFromLevelBar(name),
@@ -102,90 +111,41 @@ export class TheoryChart {
 
   private setupKeyboardNavigation() {
     document.addEventListener('keydown', (event) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      if (
+        event.altKey || event.ctrlKey || event.metaKey ||
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement
+      ) {
         return
       }
 
       if (event.key === 'ArrowRight') {
         event.preventDefault()
-        this.navigateToNextTheory()
+        this.navigateBy(1)
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault()
-        this.navigateToPreviousTheory()
+        this.navigateBy(-1)
       }
     })
   }
 
-  private navigateToNextTheory() {
+  public navigateBy(delta: -1 | 1) {
     if (this.allTheoryNames.length === 0) return
-    
-    this.clearHighlight()
-    this.currentTheoryIndex = (this.currentTheoryIndex + 1) % this.allTheoryNames.length
-    this.selectTheory(this.allTheoryNames[this.currentTheoryIndex])
-  }
 
-  private navigateToPreviousTheory() {
-    if (this.allTheoryNames.length === 0) return
-    
-    this.clearHighlight()
-    this.currentTheoryIndex = this.currentTheoryIndex === 0 
-      ? this.allTheoryNames.length - 1 
-      : this.currentTheoryIndex - 1
-    this.selectTheory(this.allTheoryNames[this.currentTheoryIndex])
-  }
+    const adj = getAdjacentTheories(
+      this.allTheoryNames,
+      this.router.getCurrentTheorySlug(),
+      this.activeFilter
+    )
+    const targetName = delta === 1 ? adj.next : adj.prev
+    if (!targetName) return
 
-  private selectTheory(theoryName: string) {
-    const chart = this.chartContainer.getChart()
-    if (!chart) return
+    const slug = generateSlug(targetName)
+    const category = globalState.getTheoryCategory(targetName)
+    if (!category) return
 
-    const option = chart.getOption() as any
-    const seriesData = option.series?.[0]?.data
-
-    if (!seriesData) return
-
-    const theoryData = this.findTheoryInData(seriesData, theoryName)
-    if (!theoryData) return
-
-    this.highlightTheory(theoryName)
-    this.handleTheoryClick(theoryData)
-  }
-
-  private highlightTheory(theoryName: string) {
-    const chart = this.chartContainer.getChart()
-    if (!chart) return
-
-    chart.dispatchAction({
-      type: 'highlight',
-      seriesIndex: 0,
-      dataIndex: this.getTheoryDataIndex(theoryName)
-    })
-  }
-
-  private getTheoryDataIndex(theoryName: string): number {
-    return this.currentTheoryIndex
-  }
-
-  private clearHighlight() {
-    const chart = this.chartContainer.getChart()
-    if (!chart) return
-
-    chart.dispatchAction({
-      type: 'downplay',
-      seriesIndex: 0
-    })
-  }
-
-  private findTheoryInData(data: any[], theoryName: string): any | null {
-    for (const item of data) {
-      if (item.name === theoryName && !item.children) {
-        return item
-      }
-      if (item.children) {
-        const found = this.findTheoryInData(item.children, theoryName)
-        if (found) return found
-      }
-    }
-    return null
+    this.itemDetailsPanel.scrollToTop()
+    this.router.navigateToTheory(category, slug)
   }
 
   private handleTheoryClick(theoryData: any) {
@@ -238,6 +198,7 @@ export class TheoryChart {
   // Highlights the given leaves (dims the rest); null clears the filter.
   // Re-setting the data resets ECharts' drill-down, so re-enter the current node.
   applyFilter(names: Set<string> | null) {
+    this.activeFilter = names
     setHighlightedTheories(names)
     const overview = this.currentPath.length === 0
     this.chartContainer.setOption(getChartOptions(overview))
@@ -247,6 +208,7 @@ export class TheoryChart {
         targetNodeId: this.currentPath[this.currentPath.length - 1]
       })
     }
+    this.itemDetailsPanel.refreshNavigation()
   }
 
   private refreshChartWithNewData() {

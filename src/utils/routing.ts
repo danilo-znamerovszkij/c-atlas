@@ -39,6 +39,7 @@ export async function loadTheoryByName(theoryName: string, locale: Locale = DEFA
 export class Router {
   private static instance: Router
   private currentTheory: TheoryData | null = null
+  private currentTheorySlug: string | null = null
   private currentLocale: Locale = DEFAULT_LOCALE
   private onTheoryChange: ((theory: TheoryData | null, error?: string) => void) | null = null
   private onLoading: ((category: string, theory: string) => void) | null = null
@@ -102,11 +103,13 @@ export class Router {
     if (group) {
       this.groupPath = group
       this.currentTheory = null
+      this.currentTheorySlug = null
       this.onTheoryChange?.(null)
       this.onGroupChange?.([...group])
     } else if (segments.length >= 2) {
       const category = segments[0]
       const theory = segments[1]
+      this.currentTheorySlug = theory
 
       this.onLoading?.(category, theory)
       
@@ -125,6 +128,7 @@ export class Router {
       }
     } else {
       this.currentTheory = null
+      this.currentTheorySlug = null
       this.onTheoryChange?.(null)
     }
   }
@@ -143,6 +147,10 @@ export class Router {
     return this.currentTheory
   }
 
+  public getCurrentTheorySlug(): string | null {
+    return this.currentTheorySlug
+  }
+
   public isGroupUrl(): boolean {
     const segments = parseLocaleFromPath(window.location.pathname).pathWithoutLocale.split('/').filter(Boolean)
     return groupPathFromSegments(segments) !== null
@@ -154,6 +162,7 @@ export class Router {
     if (path.join('/') === this.groupPath.join('/')) return
     this.groupPath = [...path]
     this.currentTheory = null
+    this.currentTheorySlug = null
     analytics.trackClick('map_open', undefined, groupUrlPath(path))
     window.history.pushState({}, '', buildLocalizedPath(groupUrlPath(path), this.currentLocale))
     this.updateCanonicalLink()

@@ -57,6 +57,12 @@ $ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     }
   }
 
+  &.has-theory-nav {
+    .panel-content .panel-controls {
+      margin-bottom: -74px;
+    }
+  }
+
   // Full-screen reading mode (desktop): panel spans the viewport, text keeps
   // a readable measure.
   &.fullscreen {
@@ -69,86 +75,82 @@ $ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     }
   }
 
-  .fullscreen-btn {
-    position: absolute;
-    top: 20px;
-    right: 62px;
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 50%;
-    color: #fff;
-    cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease-out;
-    backdrop-filter: blur(10px);
-    z-index: 10;
-
-    &:hover {
-      background: rgba(0, 0, 0, 0.5);
-      border-color: rgba(255, 255, 255, 0.4);
-    }
-
-    &:focus-visible {
-      outline: 2px solid rgba(198, 160, 50, 0.7);
-      outline-offset: 2px;
-    }
-
-    .icon-collapse {
-      display: none;
-    }
-
-    &[aria-pressed="true"] {
-      .icon-expand {
-        display: none;
-      }
-
-      .icon-collapse {
-        display: block;
-      }
-    }
-  }
-
   .panel-content {
     padding: 24px;
     position: relative;
     z-index: 1;
 
-    .close-btn {
-      position: absolute;
+    .panel-controls {
+      position: sticky;
       top: 20px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      font-size: 18px;
-      color: #ffffff;
-      cursor: pointer;
-      padding: 0;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: repeat(2, 32px);
+      gap: 10px;
+      width: fit-content;
+      margin-left: auto;
+      margin-bottom: -32px;
+    }
+
+    .panel-control-btn {
       width: 32px;
       height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 0;
+      background: rgba(16, 15, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 50%;
-      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease-out;
+      color: #ffffff;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease-out, opacity 0.2s ease;
       backdrop-filter: blur(10px);
       font-weight: 400;
       line-height: 1;
-      z-index: 10;
 
-      &:hover {
-        background: rgba(0, 0, 0, 0.5);
+      &:hover:not(:disabled) {
+        background: rgba(0, 0, 0, 0.85);
         color: #ffffff;
-        border-color: rgba(255, 255, 255, 0.4);
+        border-color: rgba(255, 255, 255, 0.45);
       }
 
-      &:focus {
-        outline: 2px solid rgba(255, 255, 255, 0.5);
+      &:active:not(:disabled) {
+        transform: scale(0.94);
+      }
+
+      &:focus-visible {
+        outline: 2px solid rgba(198, 160, 50, 0.7);
         outline-offset: 2px;
+      }
+
+      &:disabled {
+        opacity: 0.32;
+        cursor: not-allowed;
+      }
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    .close-btn {
+      font-size: 18px;
+    }
+
+    .fullscreen-btn {
+      .icon-collapse {
+        display: none;
+      }
+
+      &[aria-pressed="true"] {
+        .icon-expand {
+          display: none;
+        }
+
+        .icon-collapse {
+          display: block;
+        }
       }
     }
 
@@ -271,12 +273,12 @@ $ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
         .theory-header {
           margin-bottom: 28px;
+          padding-right: 88px;
           text-align: left;
           position: relative;
 
           .theory-title {
             margin: 0 0 8px 0;
-            padding-right: 30px;
             color: #ffffff;
             font-size: 28px;
             font-weight: 400;
@@ -851,7 +853,7 @@ $ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     z-index: 9999;
 
     // Already full width on phones.
-    .fullscreen-btn {
+    .panel-content .fullscreen-btn {
       display: none;
     }
 
@@ -859,15 +861,45 @@ $ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
       padding: 20px;
     }
 
+    &.has-theory-nav {
+      .panel-content {
+        .panel-controls {
+          margin-bottom: -28px;
+        }
+
+        #item-info .theory-content .theory-header {
+          padding-right: 108px;
+        }
+      }
+    }
+
     .panel-content {
       padding: 20px;
 
-      .close-btn {
+      .panel-controls {
         top: 16px;
-        right: 16px;
+        display: flex;
+        flex-direction: row;
+        gap: 8px;
+        margin-bottom: -28px;
+      }
+
+      .panel-control-btn {
         width: 28px;
         height: 28px;
+      }
+
+      .close-btn {
+        order: 3;
         font-size: 16px;
+      }
+
+      .nav-prev-btn {
+        order: 1;
+      }
+
+      .nav-next-btn {
+        order: 2;
       }
     }
 
