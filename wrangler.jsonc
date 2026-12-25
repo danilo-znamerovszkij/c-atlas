@@ -19,7 +19,9 @@
   ],
   // POST /api/submit: 3 per minute per IP (Workers rate limiting binding).
   "ratelimits": [
-    { "name": "SUBMIT_LIMIT", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
+    { "name": "SUBMIT_LIMIT", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } },
+    // Meta's crawlers (AS32934), one shared bucket: about 6x their normal pace.
+    { "name": "META_LIMIT", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
   ],
   "observability": { "enabled": true }
 }

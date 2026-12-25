@@ -19,6 +19,7 @@ interface Env {
   TG_BOT_TOKEN?: string
   TG_CHAT_ID?: string
   SUBMIT_LIMIT?: RateLimit
+  META_LIMIT?: RateLimit
 }
 
 interface SeoDictionary {
@@ -276,6 +277,11 @@ export default {
       lang: h.get('Accept-Language'), accept: h.get('Accept'), fetch: h.get('Sec-Fetch-Mode'),
       chua: h.has('Sec-CH-UA'), ref: h.get('Referer'), cookie: h.has('Cookie')
     }))
+    // Meta (AS32934) crawls from thousands of IPv6 addresses, so per-IP limits miss
+    // it. ponytail: counters are per Cloudflare location, not global; fine as a brake.
+    if (cf.asn === 32934 && env.META_LIMIT && !(await env.META_LIMIT.limit({ key: 'meta' })).success) {
+      return new Response('Too many requests', { status: 429, headers: { 'Retry-After': '60' } })
+    }
     if (url.pathname === '/api/submit') return handleSubmit(request, env)
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404)
     return renderPage(request, env, url)
