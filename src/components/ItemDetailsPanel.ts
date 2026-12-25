@@ -29,6 +29,8 @@ const PORTRAITS = portraitIndex(portraitData.portraits)
 export interface PanelNavigator {
   openTheory: (category: string, slug: string) => void
   openPath: (path: string[]) => void
+  navigateTheory: (delta: -1 | 1) => void
+  getAdjacentTheories: () => { prevLabel: string | null; nextLabel: string | null }
 }
 
 type RelatedTarget = { kind: 'theory'; href: string; category: string; slug: string } | { kind: 'path'; path: string[] }
@@ -140,19 +142,38 @@ export class ItemDetailsPanel {
            aria-labelledby="item-title" 
            aria-hidden="${!this.isVisible}">
         <div class="panel-content">
-          <button class="fullscreen-btn"
-                  id="fullscreen-panel"
-                  type="button"
-                  aria-pressed="false"
-                  aria-label="${t('itemDetails.fullscreen.enter')}"
-                  title="${t('itemDetails.fullscreen.enter')}">
-            <svg class="icon-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-            <svg class="icon-collapse" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
-          </button>
-          <button class="close-btn"
-                  id="close-panel"
-                  aria-label="${t('itemDetails.closePanel')}"
-                  title="${t('itemDetails.closePanel')}">×</button>
+          <div class="panel-controls">
+            <button class="panel-control-btn fullscreen-btn"
+                    id="fullscreen-panel"
+                    type="button"
+                    aria-pressed="false"
+                    aria-label="${t('itemDetails.fullscreen.enter')}"
+                    title="${t('itemDetails.fullscreen.enter')}">
+              <svg class="icon-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+              <svg class="icon-collapse" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+            </button>
+            <button class="panel-control-btn close-btn"
+                    id="close-panel"
+                    type="button"
+                    aria-label="${t('itemDetails.closePanel')}"
+                    title="${t('itemDetails.closePanel')}">×</button>
+            <button class="panel-control-btn nav-prev-btn"
+                    id="prev-theory"
+                    type="button"
+                    hidden
+                    aria-label="${t('itemDetails.previousTheory')}"
+                    title="${t('itemDetails.previousTheory')}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button class="panel-control-btn nav-next-btn"
+                    id="next-theory"
+                    type="button"
+                    hidden
+                    aria-label="${t('itemDetails.nextTheory')}"
+                    title="${t('itemDetails.nextTheory')}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
           <div id="item-info">
             <div class="welcome-message">
               <div class="mystic-icon" aria-hidden="true">✦</div>
@@ -217,6 +238,16 @@ export class ItemDetailsPanel {
       const on = !this.container.querySelector('.item-details-panel')?.classList.contains('fullscreen')
       analytics.trackClick(on ? 'panel_fullscreen_on' : 'panel_fullscreen_off')
       this.setFullscreen(on)
+    })
+
+    this.container.querySelector('#prev-theory')?.addEventListener('click', () => {
+      analytics.trackClick('panel_theory_prev')
+      this.navigator?.navigateTheory(-1)
+    })
+
+    this.container.querySelector('#next-theory')?.addEventListener('click', () => {
+      analytics.trackClick('panel_theory_next')
+      this.navigator?.navigateTheory(1)
     })
 
     const closeBtn = this.container.querySelector('#close-panel')
@@ -488,6 +519,8 @@ export class ItemDetailsPanel {
     const panel = this.container.querySelector('.item-details-panel')
     panel?.classList.add('visible')
     panel?.setAttribute('aria-hidden', 'false')
+    this.setTheoryNavVisible(true)
+    this.refreshNavigation()
 
     const titleElement = this.container.querySelector('#item-title')
     if (titleElement) {
@@ -841,6 +874,7 @@ export class ItemDetailsPanel {
     const panel = this.container.querySelector('.item-details-panel')
     panel?.classList.add('visible')
     panel?.setAttribute('aria-hidden', 'false')
+    this.setTheoryNavVisible(false)
 
     const titleElement = this.container.querySelector('#item-title')
     if (titleElement) {
@@ -866,6 +900,7 @@ export class ItemDetailsPanel {
     const panel = this.container.querySelector('.item-details-panel')
     panel?.classList.add('visible')
     panel?.setAttribute('aria-hidden', 'false')
+    this.setTheoryNavVisible(false)
     const titleElement = this.container.querySelector('#item-title')
     if (titleElement) titleElement.textContent = title
     const infoElement = this.container.querySelector<HTMLElement>('#item-info')
@@ -881,6 +916,8 @@ export class ItemDetailsPanel {
     const panel = this.container.querySelector('.item-details-panel')
     panel?.classList.add('visible')
     panel?.setAttribute('aria-hidden', 'false')
+    this.setTheoryNavVisible(true)
+    this.refreshNavigation()
 
     const theoryName = theory
       .split('-')
@@ -913,11 +950,45 @@ export class ItemDetailsPanel {
     return segments.length === 2 && !groupPathFromSegments(segments) ? `/compare?t=${encodeURIComponent(segments[1])}` : null
   }
 
+  public scrollToTop() {
+    this.container.querySelector('.item-details-panel')?.scrollTo({ top: 0 })
+  }
+
+  private setTheoryNavVisible(visible: boolean) {
+    const panel = this.container.querySelector('.item-details-panel')
+    const prevBtn = this.container.querySelector<HTMLButtonElement>('#prev-theory')
+    const nextBtn = this.container.querySelector<HTMLButtonElement>('#next-theory')
+    panel?.classList.toggle('has-theory-nav', visible)
+    if (prevBtn) prevBtn.hidden = !visible
+    if (nextBtn) nextBtn.hidden = !visible
+  }
+
+  public refreshNavigation() {
+    const prevBtn = this.container.querySelector<HTMLButtonElement>('#prev-theory')
+    const nextBtn = this.container.querySelector<HTMLButtonElement>('#next-theory')
+    if (!prevBtn || !nextBtn || !this.navigator) return
+
+    const { prevLabel, nextLabel } = this.navigator.getAdjacentTheories()
+    const prevBase = t('itemDetails.previousTheory')
+    const nextBase = t('itemDetails.nextTheory')
+
+    prevBtn.disabled = !prevLabel
+    nextBtn.disabled = !nextLabel
+
+    const prevText = prevLabel ? `${prevBase}: ${prevLabel}` : prevBase
+    const nextText = nextLabel ? `${nextBase}: ${nextLabel}` : nextBase
+    prevBtn.setAttribute('aria-label', prevText)
+    prevBtn.setAttribute('title', prevText)
+    nextBtn.setAttribute('aria-label', nextText)
+    nextBtn.setAttribute('title', nextText)
+  }
+
   public hide() {
     this.isVisible = false
     const panel = this.container.querySelector('.item-details-panel')
     panel?.classList.remove('visible')
     panel?.setAttribute('aria-hidden', 'true')
+    this.setTheoryNavVisible(false)
   }
 
   public isPanelVisible(): boolean {
